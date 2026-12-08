@@ -1,0 +1,1 @@
+uv run --no-sync app/test-asr.py /data/audio/deptconf-cmwsr4gq.wav --speakers 2

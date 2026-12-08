@@ -1,0 +1,1 @@
+uv run --no-sync python -m medical_voice_ai.api

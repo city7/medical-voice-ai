@@ -1,0 +1,19 @@
+# Thor 主機
+mic-743@172.22.128.8/mic-743
+
+
+
+# 解碼工具
+imageio-ffmpeg（ffmpeg 做為備援）
+
+
+
+# 重新建置並安裝 Thor 版 sherpa-onnx (支援 CUDA)
+./build_sherpa_onnx_thor.sh
+# 裝 imageio-ffmpeg (務必用 uv pip install, 不要用 uv sync):
+uv pip install --python .venv/bin/python 'imageio-ffmpeg>=0.5.1'
+#啟動服務 (使用 --no-sync):
+./start.sh
+或
+uv run --no-sync python -m medical_voice_ai.api
+# 若之後要更新 uv.lock (例如 uv lock), 不要直接在 Thor 的 .venv 上執行 uv sync; 一律使用 uv pip install --python .venv/bin/python <套件> 單獨補裝, 並全程以 uv run --no-sync 執行。
