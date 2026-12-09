@@ -59,9 +59,19 @@ JSON_FILE_LOCK = FileLock(
 _JOB_PROGRESS_FILE: ContextVar[Path | None] = ContextVar(
     "job_progress_file", default=None
 )
-LLM_URL = "https://172.22.128.8/llm/v1/chat/completions"
-LLM_API_KEY = "sk-kiosk-e9e7006809e5ca0969fe4d682c317619dd405602cbb1a429"
-LLM_MODEL = "qwen3.6:35b-a3b"
+QWEN_LLM_URL = "https://172.22.128.8/llm/v1/chat/completions"
+QWEN_LLM_API_KEY = "sk-kiosk-e9e7006809e5ca0969fe4d682c317619dd405602cbb1a429"
+QWEN_LLM_MODEL = "qwen3.6:35b-a3b"
+
+GEMMA4_LLM_BASE_URL = "http://172.22.132.148:8088/v1"
+GEMMA4_LLM_URL = f"{GEMMA4_LLM_BASE_URL}/chat/completions"
+GEMMA4_LLM_API_KEY = ""
+GEMMA4_LLM_MODELS = ("gemma4",)
+GEMMA4_LLM_MODEL = GEMMA4_LLM_MODELS[0]
+
+LLM_URL = QWEN_LLM_URL
+LLM_API_KEY = QWEN_LLM_API_KEY
+LLM_MODEL = QWEN_LLM_MODEL
 LLM_TIMEOUT = 180
 
 
@@ -609,7 +619,9 @@ def print_segment_embedding(
 
 
 def post_json(service, url, api_key, content_type, body):
-    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": content_type}
+    headers = {"Content-Type": content_type}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
     request = Request(url, data=body, headers=headers, method="POST")
     # Match curl -k for the internal HTTPS endpoints.
     try:
@@ -714,6 +726,8 @@ def parse_proofreading(choice, originals, expected_indices=None):
         if type(index) is not int:
             raise TypeError(f"Response transcript[{position}].index must be an integer")
         if index not in expected:
+            if 0 <= index < len(originals):
+                continue
             raise ValueError(f"Response has unexpected index {index}")
         if index in seen:
             raise ValueError(f"Response repeats index {index}")
@@ -740,7 +754,7 @@ def _request_proofreading(
         list(range(len(originals))) if target_indices is None else list(target_indices)
     )
     target_originals = [originals[index] for index in target_set]
-    max_tokens = max(600, 2 * sum(len(text) + 32 for text in target_originals))
+    max_tokens = max(2048, 2 * sum(len(text) + 32 for text in target_originals))
     request_context = (
         f"Full transcript ({len(originals)} entries, "
         f"requested={len(target_set)}, max_tokens={max_tokens})"
@@ -749,13 +763,13 @@ def _request_proofreading(
         '幫每個對話校稿, 並加上標點符號, 校稿結果存放在 "content"。'
         "務必使用正體中文，不可使用簡體中文。"
         "保留原意及用語，不要摘要或增添內容。只輸出 JSON 物件，"
-        '格式為 {"transcript":[{"index":0,"content":"校稿結果"}]}。'
+        '格式為 {"transcript":[{"index":<target_index>,"content":"校稿結果"}]}。'
         "嚴格一對一校稿：每筆 index 的 content 只能對應同一筆 index 的 asr，"
         "絕對不可將相鄰兩筆合併到同一筆，也不可將句子移動到其他 index。"
         "各筆以 asr 為原文校稿。"
         "原文若無需修改，請原樣填入 content。若原文為空白，content 請填空字串。"
         "請參考完整 transcript 的前後文，只針對下一則訊息 target_indices 中列出的 index 進行校稿並回傳，"
-        "每個列出的 index 請原樣回傳一次，不可遺漏。"
+        "不要輸出 target_indices 以外的 index，每個列出的 index 請原樣回傳一次，不可遺漏。"
     )
     if instructions and instructions.strip():
         prompt += f"額外校稿指示：{instructions.strip()}"

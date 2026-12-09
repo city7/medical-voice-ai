@@ -23,6 +23,9 @@ medical-voice-ai = "medical_voice_ai:main"
 requires = ["uv_build>=0.13.12,<0.14.0"]
 build-backend = "uv_build"
 
+[tool.uv.build-backend]
+module-root = "src/epai"
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",

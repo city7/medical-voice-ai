@@ -1,19 +1,48 @@
 # Thor 主機
-mic-743@172.22.128.8/mic-743
+ssh mic-743@172.22.128.8
+password: mic-743
 
+# Tech Stack
+1. 語音轉文字: Whisper-server / Breeze-ASR-26 GGML Q8
+2. 找出說話的時間區段: Sherpa-ONNX / Pyannote Segmentation 3.0
+3. 把語音區段轉成聲紋向量: Sherpa-ONNX / ERes2Net, 再利用 Sherpa-ONNX 的分群功能 根據向量把區段歸到不同說話者
+4. 音頻解碼: PyPI/imageio-ffmpeg（Thor 上的 ffmpeg 無法解 mp3）
+5. Web Service: Uvicorn + FastAPI
 
+# ASR + 校槁流程
+1. 使用者上傳音檔, 先進行轉檔以符合 ASR 所需格式
+2. 語音轉文字
+3. 說話者分群
+4. 以 LLM 校槁
+5. 產生的檔案可以手動刪除 / 執行完自動刪除 / 24 小時後刪除
 
-# 解碼工具
-imageio-ffmpeg（ffmpeg 做為備援）
-
-
-
-# 重新建置並安裝 Thor 版 sherpa-onnx (支援 CUDA)
+# 重新建置並安裝 Thor 版 sherpa-onnx (以支援 CUDA)
 ./build_sherpa_onnx_thor.sh
-# 裝 imageio-ffmpeg (務必用 uv pip install, 不要用 uv sync):
+
+# 裝 imageio-ffmpeg (務必用 uv pip install, 不要用 uv sync, 因為使用自編譯的 Sherpa-ONNX):
 uv pip install --python .venv/bin/python 'imageio-ffmpeg>=0.5.1'
+
+# 下載 Breeze-ASR-26 GGML Q8
+uvx --from huggingface-hub hf download phate334/Breeze-ASR-26-GGML \
+  ggml-model-q8_0.bin \
+  --local-dir "$HOME/medical-voice-ai/models/asr/breeze-asr-26-ggml"
+
+# 啟動 whisper-server
+MODEL="$HOME/medical-voice-ai/models/asr/breeze-asr-26-ggml/ggml-model-q8_0.bin"
+"$HOME/whisper.cpp/build/bin/whisper-server" \
+  --host 127.0.0.1 --port 8081 --language auto \
+  --model "$MODEL"
+
+# 下載 ERes2Net 聲紋模型
+cd "$HOME/medical-voice-ai/models/speaker"
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx
+
+# 下載 Pyannote Segmentation 3.0 語音分段
+cd "$HOME/medical-voice-ai/diarization"
+wget https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2
+tar -xjf sherpa-onnx-pyannote-segmentation-3-0.tar.bz2
+
 #啟動服務 (使用 --no-sync):
 ./start.sh
 或
 uv run --no-sync python -m medical_voice_ai.api
-# 若之後要更新 uv.lock (例如 uv lock), 不要直接在 Thor 的 .venv 上執行 uv sync; 一律使用 uv pip install --python .venv/bin/python <套件> 單獨補裝, 並全程以 uv run --no-sync 執行。

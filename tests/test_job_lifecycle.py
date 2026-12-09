@@ -12,7 +12,6 @@ from uuid import uuid4
 import psutil
 import pytest
 from fastapi import HTTPException
-
 from medical_voice_ai import api, tools
 from medical_voice_ai.jobs import progress_path, transcript_path
 
@@ -866,7 +865,6 @@ def test_upload_speakers_query_param_passed_to_worker(tmp_path, monkeypatch):
     from io import BytesIO
 
     from fastapi import UploadFile
-
     from medical_voice_ai import transcript_worker
 
     monkeypatch.setattr(api, "OUTPUT_DIR", tmp_path)
@@ -1154,6 +1152,38 @@ def test_proofread_detects_and_retries_merged_or_shifted_indices(monkeypatch):
         )
 
 
+def test_proofread_ignores_extra_valid_indices(monkeypatch):
+    originals = [f"句子{i}" for i in range(14)]
+
+    def return_full_transcript(service, url, api_key, content_type, body):
+        payload = json.loads(body.decode("utf-8"))
+        assert payload["max_tokens"] >= 2048
+        returned = [{"index": i, "content": f"句子{i}。"} for i in range(14)]
+        return {
+            "choices": [
+                {
+                    "finish_reason": "stop",
+                    "message": {
+                        "content": json.dumps(
+                            {"transcript": returned}, ensure_ascii=False
+                        )
+                    },
+                }
+            ]
+        }
+
+    monkeypatch.setattr(tools, "post_json", return_full_transcript)
+    result = {
+        "transcript": [{"index": i, "asr": text} for i, text in enumerate(originals)]
+    }
+
+    tools.proofread(result)
+
+    assert [entry["content"] for entry in result["transcript"]] == [
+        f"句子{i}。" for i in range(14)
+    ]
+
+
 def test_get_transcript_delete_on_finished(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "OUTPUT_DIR", tmp_path)
     api.initialize_queue()
@@ -1362,7 +1392,6 @@ def test_upload_asr_only_returns_text_and_respects_delete_on_finished(
 
     import numpy as np
     from fastapi import UploadFile
-
     from medical_voice_ai import audio
 
     monkeypatch.setattr(api, "OUTPUT_DIR", tmp_path)

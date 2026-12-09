@@ -20,6 +20,7 @@ if ! "$project_python" -c 'from ctypes import CDLL; CDLL("libcudnn.so")'; then
 fi
 
 build_root="$(mktemp -d "$HOME/sherpa-thor.XXXXXX")"
+trap 'rm -rf "$build_root"' EXIT
 ort_venv="$build_root/ort-venv"
 ort_headers="$build_root/ort-include"
 sherpa_src="$build_root/sherpa-onnx"
